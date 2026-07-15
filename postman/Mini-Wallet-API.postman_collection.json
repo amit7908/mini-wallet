@@ -1,0 +1,327 @@
+{
+  "info": {
+    "_postman_id": "6389eb23-9479-40c7-ac34-2831d01d1845",
+    "name": "Mini Wallet API",
+    "description": "Seed with `npm run seed`, select the Mini Wallet Local environment, then run Login Alice and Login Bob before protected requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const requestId = pm.variables.replaceIn('{{$guid}}');",
+          "pm.environment.set('requestId', requestId);",
+          "pm.request.headers.upsert({ key: 'X-Request-ID', value: requestId });"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Response has the standard envelope', () => {",
+          "  const body = pm.response.json();",
+          "  pm.expect(body).to.have.property('success');",
+          "  pm.expect(body).to.have.property('message');",
+          "  pm.expect(body).to.have.property('data');",
+          "});",
+          "pm.test('Response echoes a request ID', () => {",
+          "  pm.expect(pm.response.headers.get('X-Request-ID')).to.eql(pm.environment.get('requestId'));",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "description": "Returns application uptime and MongoDB connection state."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Demo User\",\n  \"email\": \"demo@example.com\",\n  \"password\": \"Password123!\",\n  \"defaultCurrency\": \"EUR\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login Alice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.success) pm.environment.set('accessToken', body.data.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{aliceEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login Bob",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.success) pm.environment.set('bobAccessToken', body.data.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{bobEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/auth/profile"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wallet",
+      "item": [
+        {
+          "name": "Get Alice Wallet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.success) pm.environment.set('senderWalletId', body.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/wallet"
+          }
+        },
+        {
+          "name": "Get Bob Wallet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.success) pm.environment.set('receiverWalletId', body.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bobAccessToken}}" }],
+            "url": "{{baseUrl}}/wallet"
+          }
+        },
+        {
+          "name": "Balance",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/wallet/balance"
+          }
+        },
+        {
+          "name": "Deposit",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "demo-deposit-001" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": \"1000.00\",\n  \"description\": \"Demo deposit\"\n}" },
+            "url": "{{baseUrl}}/wallet/deposit"
+          }
+        },
+        {
+          "name": "Withdraw",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "demo-withdraw-001" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": \"250.00\",\n  \"description\": \"Demo withdrawal\"\n}" },
+            "url": "{{baseUrl}}/wallet/withdraw"
+          }
+        },
+        {
+          "name": "Transfer USD to INR",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receiverWalletId\": \"{{receiverWalletId}}\",\n  \"amount\": \"100.00\",\n  \"description\": \"USD to INR demo\"\n}"
+            },
+            "url": "{{baseUrl}}/wallet/transfer"
+          }
+        },
+        {
+          "name": "Fraud Flag Transfer",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "demo-fraud-001" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receiverWalletId\": \"{{receiverWalletId}}\",\n  \"amount\": \"5100.00\",\n  \"description\": \"Non-blocking fraud flag demo\"\n}"
+            },
+            "url": "{{baseUrl}}/wallet/transfer"
+          }
+        },
+        {
+          "name": "Daily Limit Rejection",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "demo-daily-limit-001" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receiverWalletId\": \"{{receiverWalletId}}\",\n  \"amount\": \"5000.00\",\n  \"description\": \"Expected TXN_004\"\n}"
+            },
+            "url": "{{baseUrl}}/wallet/transfer"
+          }
+        },
+        {
+          "name": "Idempotent Transfer Replay",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receiverWalletId\": \"{{receiverWalletId}}\",\n  \"amount\": \"100.00\",\n  \"description\": \"USD to INR demo\"\n}"
+            },
+            "url": "{{baseUrl}}/wallet/transfer"
+          }
+        },
+        {
+          "name": "Idempotency Conflict",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receiverWalletId\": \"{{receiverWalletId}}\",\n  \"amount\": \"101.00\",\n  \"description\": \"Expected TXN_005\"\n}"
+            },
+            "url": "{{baseUrl}}/wallet/transfer"
+          }
+        },
+        {
+          "name": "Transaction History",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.success && body.data.nextCursor) pm.environment.set('cursor', body.data.nextCursor);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/wallet/transactions?limit=2"
+          }
+        },
+        {
+          "name": "Next Transaction Page",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/wallet/transactions?limit=2&cursor={{cursor}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fraud",
+      "item": [
+        {
+          "name": "Fraud History",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/fraud/history?limit=20"
+          }
+        }
+      ]
+    }
+  ]
+}
